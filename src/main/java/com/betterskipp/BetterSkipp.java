@@ -17,10 +17,10 @@ public class BetterSkipp implements ModInitializer {
 
         // Register payload types
         LOGGER.info("Registrando payload types...");
-        PayloadTypeRegistry.playC2S().register(CheckRefreshPermissionPayload.ID, CheckRefreshPermissionPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(RefreshTradesPayload.ID, RefreshTradesPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(RefreshPermissionResponsePayload.ID, RefreshPermissionResponsePayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(RefreshSuccessPayload.ID, RefreshSuccessPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(CheckRefreshPermissionPayload.TYPE, CheckRefreshPermissionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RefreshTradesPayload.TYPE, RefreshTradesPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RefreshPermissionResponsePayload.TYPE, RefreshPermissionResponsePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RefreshSuccessPayload.TYPE, RefreshSuccessPayload.CODEC);
         LOGGER.info("Payload types registrados!");
 
         // Registra o handler do packet no servidor

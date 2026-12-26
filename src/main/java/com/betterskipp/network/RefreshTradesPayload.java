@@ -1,27 +1,19 @@
 package com.betterskipp.network;
 
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public record RefreshTradesPayload(int syncId) implements CustomPayload {
-    public static final CustomPayload.Id<RefreshTradesPayload> ID =
-            new CustomPayload.Id<>(Identifier.of("betterskipp", "refresh_trades"));
+public record RefreshTradesPayload(int syncId) implements CustomPacketPayload {
+    public static final Type<RefreshTradesPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath("betterskipp", "refresh_trades"));
 
-    public static final PacketCodec<PacketByteBuf, RefreshTradesPayload> CODEC =
-            PacketCodec.of(RefreshTradesPayload::write, RefreshTradesPayload::new);
-
-    public RefreshTradesPayload(PacketByteBuf buf) {
-        this(buf.readInt());
-    }
-
-    public void write(PacketByteBuf buf) {
-        buf.writeInt(this.syncId);
-    }
+    public static final StreamCodec<io.netty.buffer.ByteBuf, RefreshTradesPayload> CODEC =
+            StreamCodec.composite(ByteBufCodecs.INT, RefreshTradesPayload::syncId, RefreshTradesPayload::new);
 
     @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

@@ -7,11 +7,12 @@ import com.betterskipp.network.RefreshPermissionResponsePayload;
 import com.betterskipp.network.RefreshSuccessPayload;
 import com.betterskipp.network.RefreshTradesPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.village.Merchant;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.trading.Merchant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,30 +23,30 @@ public class RefreshTradesHandler {
     public static void register() {
         // Remove PayloadTypeRegistry calls - they're now in BetterSkipp.onInitialize()
 
-        ServerPlayNetworking.registerGlobalReceiver(CheckRefreshPermissionPayload.ID, (payload, context) -> {
+        ServerPlayNetworking.registerGlobalReceiver(CheckRefreshPermissionPayload.TYPE, (payload, context) -> {
             context.server().execute(() -> {
                 handleCheckPermission(context.player(), payload.syncId());
             });
         });
 
-        ServerPlayNetworking.registerGlobalReceiver(RefreshTradesPayload.ID, (payload, context) -> {
+        ServerPlayNetworking.registerGlobalReceiver(RefreshTradesPayload.TYPE, (payload, context) -> {
             context.server().execute(() -> {
                 handleRefreshTrades(context.player(), payload.syncId());
             });
         });
     }
 
-    private static void handleCheckPermission(ServerPlayerEntity player, int syncId) {
-        ScreenHandler handler = player.currentScreenHandler;
+    private static void handleCheckPermission(ServerPlayer player, int syncId) {
+        AbstractContainerMenu handler = player.containerMenu;
 
-        if (handler == null || handler.syncId != syncId || !(handler instanceof MerchantScreenHandler merchantHandler)) {
+        if (handler == null || handler.containerId != syncId || !(handler instanceof MerchantMenu merchantHandler)) {
             ServerPlayNetworking.send(player, new RefreshPermissionResponsePayload(false));
             return;
         }
 
         Merchant merchant = ((MerchantScreenHandlerAccessor) merchantHandler).getMerchant();
 
-        if (!(merchant instanceof VillagerEntity villager)) {
+        if (!(merchant instanceof Villager villager)) {
             ServerPlayNetworking.send(player, new RefreshPermissionResponsePayload(false));
             return;
         }
@@ -58,7 +59,7 @@ public class RefreshTradesHandler {
         }
 
         // Verificar experiência do villager (se > 0, já teve trades)
-        if (villager.getExperience() > 0) {
+        if (villager.getVillagerXp() > 0) {
             ServerPlayNetworking.send(player, new RefreshPermissionResponsePayload(false));
             return;
         }
@@ -78,7 +79,7 @@ public class RefreshTradesHandler {
         // Verificar se alguma trade foi usada
         boolean anyUsed = false;
         for (var offer : offers) {
-            if (offer.hasBeenUsed() || offer.getUses() > 0) {
+            if (offer.getUses() > 0) {
                 anyUsed = true;
                 break;
             }
@@ -87,23 +88,23 @@ public class RefreshTradesHandler {
         ServerPlayNetworking.send(player, new RefreshPermissionResponsePayload(!anyUsed));
     }
 
-    private static void handleRefreshTrades(ServerPlayerEntity player, int syncId) {
-        ScreenHandler handler = player.currentScreenHandler;
+    private static void handleRefreshTrades(ServerPlayer player, int syncId) {
+        AbstractContainerMenu handler = player.containerMenu;
 
-        if (handler == null || handler.syncId != syncId) {
+        if (handler == null || handler.containerId != syncId) {
             LOGGER.warn("Tentativa de refresh com handler inválido do jogador {}", player.getName().getString());
             return;
         }
 
-        if (!(handler instanceof MerchantScreenHandler merchantHandler)) {
-            LOGGER.warn("Tentativa de refresh em handler que não é MerchantScreenHandler");
+        if (!(handler instanceof MerchantMenu merchantHandler)) {
+            LOGGER.warn("Tentativa de refresh em handler que não é MerchantMenu");
             return;
         }
 
         Merchant merchant = ((MerchantScreenHandlerAccessor) merchantHandler).getMerchant();
 
-        if (!(merchant instanceof VillagerEntity villager)) {
-            LOGGER.warn("Tentativa de refresh em merchant que não é VillagerEntity");
+        if (!(merchant instanceof Villager villager)) {
+            LOGGER.warn("Tentativa de refresh em merchant que não é Villager");
             return;
         }
 
@@ -115,8 +116,8 @@ public class RefreshTradesHandler {
         }
 
         // Verificações de segurança
-        if (villager.getExperience() > 0) {
-            LOGGER.warn("Tentativa de refresh bloqueada: villager já tem experiência ({})", villager.getExperience());
+        if (villager.getVillagerXp() > 0) {
+            LOGGER.warn("Tentativa de refresh bloqueada: villager já tem experiência ({})", villager.getVillagerXp());
             return;
         }
 
@@ -132,7 +133,7 @@ public class RefreshTradesHandler {
 
         boolean anyUsed = false;
         for (var offer : offers) {
-            if (offer.hasBeenUsed() || offer.getUses() > 0) {
+            if (offer.getUses() > 0) {
                 anyUsed = true;
                 break;
             }
@@ -145,7 +146,11 @@ public class RefreshTradesHandler {
 
         // Limpar e gerar novas ofertas
         offers.clear();
-        ((VillagerEntityInvoker) villager).invokeFillRecipes();
+        if (!(villager.level() instanceof ServerLevel serverLevel)) {
+            LOGGER.warn("Tentativa de refresh em mundo inválido");
+            return;
+        }
+        ((VillagerEntityInvoker) villager).invokeUpdateTrades(serverLevel);
 
         // Send the new offers to the client
         ServerPlayNetworking.send(player, new RefreshSuccessPayload(villager.getOffers()));

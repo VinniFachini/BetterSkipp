@@ -1,27 +1,19 @@
 package com.betterskipp.network;
 
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public record CheckRefreshPermissionPayload(int syncId) implements CustomPayload {
-    public static final CustomPayload.Id<CheckRefreshPermissionPayload> ID =
-            new CustomPayload.Id<>(Identifier.of("betterskipp", "check_refresh_permission"));
+public record CheckRefreshPermissionPayload(int syncId) implements CustomPacketPayload {
+    public static final Type<CheckRefreshPermissionPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath("betterskipp", "check_refresh_permission"));
 
-    public static final PacketCodec<PacketByteBuf, CheckRefreshPermissionPayload> CODEC =
-            PacketCodec.of(CheckRefreshPermissionPayload::write, CheckRefreshPermissionPayload::new);
-
-    public CheckRefreshPermissionPayload(PacketByteBuf buf) {
-        this(buf.readInt());
-    }
-
-    public void write(PacketByteBuf buf) {
-        buf.writeInt(this.syncId);
-    }
+    public static final StreamCodec<io.netty.buffer.ByteBuf, CheckRefreshPermissionPayload> CODEC =
+            StreamCodec.composite(ByteBufCodecs.INT, CheckRefreshPermissionPayload::syncId, CheckRefreshPermissionPayload::new);
 
     @Override
-    public Id<? extends CustomPayload> getId() {
-        return ID;
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

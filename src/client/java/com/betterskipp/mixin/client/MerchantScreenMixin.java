@@ -4,22 +4,22 @@ import com.betterskipp.client.BetterSkippClient;
 import com.betterskipp.network.CheckRefreshPermissionPayload;
 import com.betterskipp.network.RefreshTradesPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.MerchantMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(MerchantScreen.class)
-public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHandler> {
+public abstract class MerchantScreenMixin extends AbstractContainerScreen<MerchantMenu> {
 
     @Unique
-    private ButtonWidget betterskipp$refreshButton;
+    private Button betterskipp$refreshButton;
 
     @Unique
     private boolean betterskipp$initialized = false;
@@ -27,13 +27,13 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
     @Unique
     private int betterskipp$tickCounter = 0;
 
-    public MerchantScreenMixin(MerchantScreenHandler handler, PlayerInventory inventory, Text title) {
+    public MerchantScreenMixin(MerchantMenu handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
 
         // Esperar alguns ticks após a tela estar completamente carregada
         if (!this.betterskipp$initialized) {
@@ -49,19 +49,15 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
     private void betterskipp$setupButton() {
         // Definir callback que será chamado quando a resposta chegar
         BetterSkippClient.setResponseCallback(canRefresh -> {
-            MinecraftClient client = MinecraftClient.getInstance();
+            Minecraft client = Minecraft.getInstance();
 
             // Executar na thread principal do cliente
             if (client != null) {
                 client.execute(() -> {
                     // Verificar se a tela ainda é válida
-                    if (client.currentScreen != (Object) this) {
-                        return;
-                    }
-
                     // Remover botão existente
                     if (this.betterskipp$refreshButton != null) {
-                        this.remove(this.betterskipp$refreshButton);
+                        this.removeWidget(this.betterskipp$refreshButton);
                         this.betterskipp$refreshButton = null;
                     }
 
@@ -69,17 +65,17 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
                     if (canRefresh) {
                         try {
                             // Posicionar no canto superior direito da janela do villager
-                            int buttonX = this.x + 76;
-                            int buttonY = this.y + 5;
+                            int buttonX = this.leftPos + 76;
+                            int buttonY = this.topPos + 5;
 
-                            this.betterskipp$refreshButton = ButtonWidget.builder(
-                                            Text.literal("\uD83D\uDD04"),
+                            this.betterskipp$refreshButton = Button.builder(
+                                            Component.literal("\uD83D\uDD04"),
                                             button -> this.betterskipp$onRefreshClick()
                                     )
-                                    .dimensions(buttonX, buttonY, 10, 10)
+                                    .bounds(buttonX, buttonY, 10, 10)
                                     .build();
 
-                            this.addDrawableChild(this.betterskipp$refreshButton);
+                            this.addRenderableWidget(this.betterskipp$refreshButton);
                         } catch (Exception e) {
                             e.printStackTrace();
                         }
@@ -90,7 +86,7 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
 
         // Pedir ao servidor para verificar
         try {
-            ClientPlayNetworking.send(new CheckRefreshPermissionPayload(this.handler.syncId));
+            ClientPlayNetworking.send(new CheckRefreshPermissionPayload(this.menu.containerId));
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -98,14 +94,14 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
 
     @Unique
     private void betterskipp$onRefreshClick() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
-        if (client == null || client.player == null || client.world == null || this.handler == null) {
+        if (client == null || client.player == null || client.level == null || this.menu == null) {
             return;
         }
 
         try {
-            ClientPlayNetworking.send(new RefreshTradesPayload(this.handler.syncId));
+            ClientPlayNetworking.send(new RefreshTradesPayload(this.menu.containerId));
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -118,7 +114,7 @@ public abstract class MerchantScreenMixin extends HandledScreen<MerchantScreenHa
         this.betterskipp$tickCounter = 0;
 
         if (this.betterskipp$refreshButton != null) {
-            this.remove(this.betterskipp$refreshButton);
+            this.removeWidget(this.betterskipp$refreshButton);
             this.betterskipp$refreshButton = null;
         }
 

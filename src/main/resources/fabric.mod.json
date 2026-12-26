@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "betterskipp",
-  "version": "1.0.1",
+  "version": "${version}",
   "name": "BetterSkipp",
   "description": "Refresh villager trades without closing the trading screen",
   "authors": ["Vinicius Fachini"],
@@ -22,9 +22,9 @@
     "betterskipp.client.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.15.0",
-    "minecraft": "1.21.10",
-    "java": ">=21",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4.1",
+    "java": ">=25",
     "fabric-api": "*"
   }
 }

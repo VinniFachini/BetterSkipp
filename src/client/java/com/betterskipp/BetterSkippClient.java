@@ -4,8 +4,8 @@ import com.betterskipp.network.RefreshPermissionResponsePayload;
 import com.betterskipp.network.RefreshSuccessPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.screen.MerchantScreenHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.inventory.MerchantMenu;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +21,7 @@ public class BetterSkippClient implements ClientModInitializer {
         LOGGER.info("BetterSkipp Client inicializado!");
 
         ClientPlayNetworking.registerGlobalReceiver(
-                RefreshPermissionResponsePayload.ID,
+                RefreshPermissionResponsePayload.TYPE,
                 (payload, context) -> {
                     context.client().execute(() -> {
                         if (responseCallback != null) {
@@ -35,11 +35,11 @@ public class BetterSkippClient implements ClientModInitializer {
 
         // Receber as novas ofertas e atualizar a tela sem fechar
         ClientPlayNetworking.registerGlobalReceiver(
-                RefreshSuccessPayload.ID,
+                RefreshSuccessPayload.TYPE,
                 (payload, context) -> {
                     context.client().execute(() -> {
-                        MinecraftClient client = context.client();
-                        if (client.player != null && client.player.currentScreenHandler instanceof MerchantScreenHandler handler) {
+                        Minecraft client = context.client();
+                        if (client.player != null && client.player.containerMenu instanceof MerchantMenu handler) {
                             handler.setOffers(payload.offers());
                         }
                     });
